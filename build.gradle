@@ -10,7 +10,7 @@ plugins {
 }
 
 setGroup("net.elytrium")
-setVersion("1.1.1-hydra")
+setVersion("1.2.0-hydra")
 
 compileJava {
     getOptions().setEncoding("UTF-8")

@@ -72,7 +72,9 @@ final class RecoveryListener {
   }
 
   private void spawn(PreEvent event, RegisteredPlayer info) {
-    intercept(event, () -> this.startSession(event.getPlayer(), info));
+    if (!this.floodgate || !Bedrock.detected(event.getPlayer())) {
+      intercept(event, () -> this.startSession(event.getPlayer(), info));
+    }
   }
 
   private void startSession(Player player, RegisteredPlayer info) {
@@ -103,9 +105,6 @@ final class RecoveryListener {
   }
 
   private void show(Player player) {
-    if (this.floodgate && Bedrock.detected(player) && Bedrock.recover(player, this.url)) {
-      return;
-    }
     player.sendMessage(Component.text("Recupera tu contraseña con Discord o correo. Abre ", NamedTextColor.GRAY)
         .append(Component.text(this.url, NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(this.url))));
   }

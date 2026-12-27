@@ -74,6 +74,9 @@ public final class Addon {
     }
     this.portal = new Portal(url, this.accounts, tokens, this.log);
     boolean floodgate = this.server.getPluginManager().isLoaded("floodgate");
+    if (floodgate) {
+      this.portal.enableBedrock(this, this.server);
+    }
     this.server.getEventManager().register(this, new RecoveryListener(auth, url, floodgate));
     SimpleCommand command = invocation -> {
       if (invocation.source() instanceof Player player && player.getCurrentServer().isPresent()) {
@@ -87,6 +90,12 @@ public final class Addon {
     };
     var manager = this.server.getCommandManager();
     manager.register(manager.metaBuilder("vincular").aliases("email", "newsletter", "desvincular").plugin(this).build(), command);
+    manager.register(manager.metaBuilder("socialdiscord").plugin(this).build(), (SimpleCommand) invocation -> {
+      if (invocation.source() == this.server.getConsoleCommandSource()
+          && java.util.Arrays.equals(invocation.arguments(), new String[]{"registrar"})) {
+        this.portal.registerDiscord();
+      }
+    });
     manager.register(manager.metaBuilder("socialnews").plugin(this).build(), (SimpleCommand) invocation -> {
       if (invocation.source() == this.server.getConsoleCommandSource()) {
         this.portal.campaign(this.directory, invocation.arguments());
@@ -109,6 +118,13 @@ public final class Addon {
     }
     event.setResult(com.velocitypowered.api.event.ResultedEvent.ComponentResult.denied(
         Component.text("Contacta con soporte para revisar la protección de tu cuenta.")));
+  }
+
+  @Subscribe
+  public void joined(com.velocitypowered.api.event.player.ServerPostConnectEvent event) {
+    if (this.portal != null && event.getPreviousServer() == null) {
+      this.portal.resume(event.getPlayer());
+    }
   }
 
   @Subscribe

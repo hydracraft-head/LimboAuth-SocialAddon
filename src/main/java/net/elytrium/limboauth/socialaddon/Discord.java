@@ -60,10 +60,28 @@ final class Discord {
     return new User(Long.toString(Long.parseLong(profile.get("id").getAsString())), profile.get("username").getAsString());
   }
 
+  void register(String guild) throws IOException, InterruptedException {
+    if (!this.enabled() || guild == null || !guild.matches("[0-9]{1,20}")) {
+      throw new IllegalArgumentException();
+    }
+    String body = "grant_type=client_credentials&scope=applications.commands.update";
+    String credentials = java.util.Base64.getEncoder().encodeToString((this.app + ":" + this.secret).getBytes(StandardCharsets.UTF_8));
+    var token = this.request(HttpRequest.newBuilder(URI.create(API + "/oauth2/token"))
+        .header("Authorization", "Basic " + credentials)
+        .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)));
+    String command = """
+        {"name":"vincular","type":1,"description":"Vincula tu cuenta de Minecraft Bedrock",
+        "options":[{"type":3,"name":"codigo","description":"Código de 8 cifras de Minecraft","required":true,"min_length":8,"max_length":8}]}
+        """;
+    this.request(HttpRequest.newBuilder(URI.create(API + "/applications/" + this.app + "/guilds/" + guild + "/commands"))
+        .header("Authorization", "Bearer " + token.get("access_token").getAsString())
+        .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(command)));
+  }
+
   private JsonObject request(HttpRequest.Builder builder) throws IOException, InterruptedException {
     var response = this.client.send(builder.timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
-    if (response.statusCode() != 200) {
-      throw new IOException("Discord OAuth");
+    if (response.statusCode() != 200 && response.statusCode() != 201) {
+      throw new IOException("Discord HTTP " + response.statusCode());
     }
     return JsonParser.parseString(response.body()).getAsJsonObject();
   }

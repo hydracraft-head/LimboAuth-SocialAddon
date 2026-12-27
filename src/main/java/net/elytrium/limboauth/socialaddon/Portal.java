@@ -45,7 +45,7 @@ import net.kyori.adventure.text.event.ClickEvent;
 import org.slf4j.Logger;
 
 final class Portal implements AutoCloseable {
-  private record Link(Player player, String code, long expires, boolean bedrock) {}
+  private record Link(Player player, String code, long expires) {}
 
   private record Pending(Link link, String challenge, boolean discord, String value) {}
 
@@ -57,6 +57,9 @@ final class Portal implements AutoCloseable {
   private final Accounts accounts;
   private final Tokens tokens;
   private final Discord discord;
+  private final MobileLinks mobile = new MobileLinks(java.time.Clock.systemUTC());
+  private Bedrock forms;
+  private boolean interactions;
   private final Mailer mail = new Mailer();
   private final Logger log;
   private final HttpServer server;
@@ -86,6 +89,43 @@ final class Portal implements AutoCloseable {
     this.server.start();
   }
 
+  void enableBedrock(Addon addon, com.velocitypowered.api.proxy.ProxyServer proxy) {
+    String guild = System.getenv("SOCIAL_DISCORD_GUILD_ID");
+    String key = System.getenv("SOCIAL_DISCORD_PUBLIC_KEY");
+    try {
+      var endpoint = new Interactions(System.getenv("SOCIAL_DISCORD_ID"), guild, key, this.mobile, prompt -> this.forms.approved(prompt));
+      this.forms = new Bedrock(addon, proxy, this.accounts, this.mobile, this.mail, this::allow, true);
+      this.server.createContext(Interactions.PATH, endpoint);
+      this.interactions = true;
+    } catch (IllegalArgumentException | java.security.GeneralSecurityException ex) {
+      this.forms = new Bedrock(addon, proxy, this.accounts, this.mobile, this.mail, this::allow, false);
+      this.log.warn("Discord Bedrock desactivado. Revisa SOCIAL_DISCORD_ID, SOCIAL_DISCORD_GUILD_ID y SOCIAL_DISCORD_PUBLIC_KEY.");
+    }
+  }
+
+  void registerDiscord() {
+    if (!this.interactions || !this.discord.enabled()) {
+      this.log.warn("Configura Floodgate y los datos de la app de Discord primero.");
+      return;
+    }
+    this.workers.execute(() -> {
+      try {
+        this.discord.register(System.getenv("SOCIAL_DISCORD_GUILD_ID"));
+        this.log.info("Comando /vincular registrado en Discord.");
+      } catch (IOException ex) {
+        this.log.warn("Error registrando /vincular en Discord ({})", ex.getMessage());
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+      }
+    });
+  }
+
+  void resume(Player player) {
+    if (this.forms != null && Bedrock.detected(player)) {
+      this.forms.resume(player);
+    }
+  }
+
   private String randomCode(int size) {
     byte[] bytes = new byte[size];
     this.random.nextBytes(bytes);
@@ -99,6 +139,10 @@ final class Portal implements AutoCloseable {
   void command(Player player, String alias, String[] args, boolean floodgate) throws Exception {
     String name = name(player);
     String arg = String.join(" ", args).toLowerCase(Locale.ROOT);
+    if (floodgate && Bedrock.detected(player) && !"desvincular".equals(alias) && (!"newsletter".equals(alias) || arg.isEmpty())) {
+      this.forms.open(player, alias);
+      return;
+    }
     if ("newsletter".equals(alias)) {
       if (!arg.equals("alta") && !arg.equals("baja")) {
         var row = this.accounts.find(name);
@@ -124,13 +168,9 @@ final class Portal implements AutoCloseable {
       this.confirm(player, arg.substring(10));
       return;
     }
-    boolean bedrock = floodgate && Bedrock.detected(player);
     String code = this.randomCode(6);
     this.cancel(name);
-    this.links.put(name, new Link(player, code, System.currentTimeMillis() + 600000, bedrock));
-    if (bedrock && Bedrock.show(player, this.origin, code)) {
-      return;
-    }
+    this.links.put(name, new Link(player, code, System.currentTimeMillis() + 600000));
     player.sendMessage(Component.text("Vincular Discord o email • " + this.origin + " • Código privado " + code)
         .clickEvent(ClickEvent.openUrl(this.origin + "/?link=" + code)));
   }
@@ -168,9 +208,6 @@ final class Portal implements AutoCloseable {
     String challenge = this.randomCode(5);
     Pending item = new Pending(link, challenge, isDiscord, value);
     this.pending.put(name, item);
-    if (link.bedrock) {
-      Bedrock.confirm(link.player, label, () -> this.confirm(link.player, challenge));
-    }
     String command = "/vincular confirmar " + challenge;
     link.player.sendMessage(Component.text("Confirma solo si es tu cuenta • " + label + " • " + command)
         .clickEvent(ClickEvent.runCommand(command)));
@@ -186,11 +223,13 @@ final class Portal implements AutoCloseable {
   }
 
   void cancel(String name) {
+    this.mobile.cancel(name);
     this.links.remove(name);
     this.pending.remove(name);
   }
 
   void cleanup() {
+    this.mobile.cleanup();
     long now = System.currentTimeMillis();
     this.links.values().removeIf(link -> link.expires <= now);
     this.pending.values().removeIf(item -> item.link.expires <= now);
