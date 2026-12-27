@@ -35,6 +35,13 @@ final class Bedrock {
         .input("O copia este enlace", "", origin + "/?link=" + code).build());
   }
 
+  static boolean recover(Player player, String url) {
+    return FloodgateApi.getInstance().sendForm(player.getUniqueId(), CustomForm.builder()
+        .title("Recuperar contraseña")
+        .label("Abre " + url + " en tu navegador y usa tu Discord o correo vinculado.")
+        .input("Enlace de recuperación", "", url).build());
+  }
+
   static void confirm(Player player, String label, Runnable action) {
     FloodgateApi.getInstance().sendForm(player.getUniqueId(), SimpleForm.builder()
         .title("Confirmar vinculación").content("¿Es tu cuenta? " + label + "\nSi no la reconoces, cancela.")

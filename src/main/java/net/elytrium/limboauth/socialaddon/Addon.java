@@ -74,6 +74,7 @@ public final class Addon {
     }
     this.portal = new Portal(url, this.accounts, tokens, this.log);
     boolean floodgate = this.server.getPluginManager().isLoaded("floodgate");
+    this.server.getEventManager().register(this, new RecoveryListener(auth, url, floodgate));
     SimpleCommand command = invocation -> {
       if (invocation.source() instanceof Player player && player.getCurrentServer().isPresent()) {
         try {
