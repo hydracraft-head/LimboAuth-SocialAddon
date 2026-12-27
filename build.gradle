@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 //file:noinspection GroovyAssignabilityCheck
 
 plugins {
@@ -9,7 +10,7 @@ plugins {
 }
 
 setGroup("net.elytrium")
-setVersion("1.0.11-SNAPSHOT")
+setVersion("1.1.0-hydra")
 
 compileJava {
     getOptions().setEncoding("UTF-8")
@@ -22,69 +23,53 @@ java {
 
 repositories {
     mavenCentral()
+    maven {
+        url = "https://repo.opencollab.dev/main/"
+        content { includeGroupByRegex("org[.]geysermc.*") }
+    }
 
-    maven {
-        setName("elytrium-repo")
-        setUrl("https://maven.elytrium.net/repo/")
-    }
-    maven {
-        setName("papermc-repo")
-        setUrl("https://repo.papermc.io/repository/maven-public/")
-    }
-    maven {
-        setName("opencollab-repo")
-        setUrl("https://repo.opencollab.dev/maven-snapshots/")
+    maven { url = "https://repo.papermc.io/repository/maven-public/" }
+}
+
+def pluginsDir = file(".gradle/hydra")
+def fetchPlugins = tasks.register("fetchPlugins") {
+    doLast {
+        pluginsDir.mkdirs()
+        ["LimboAuth": [limboauthVersion, "2502680c0c4cdfc51881e12c19cab2d2b666ab554f6056fa35458bb0f273480e"],
+         "LimboAPI": [limboapiVersion, "8bcf9b76608875f0cf7008a76098d6941e86b4b72e61fdb72dc37da94eabe43b"]].each { repo, info ->
+            def name = repo.toLowerCase(Locale.ROOT) + "-" + info[0] + ".jar"
+            def jarFile = new File(pluginsDir, name)
+            if (!jarFile.exists()) {
+                def link = "https://github.com/Elytrium/$repo/releases/download/" + info[0] + "/" + name
+                new URI(link).toURL().withInputStream { stream -> jarFile.withOutputStream { it << stream } }
+            }
+            if (MessageDigest.getInstance("SHA-256").digest(jarFile.bytes).encodeHex().toString() != info[1]) {
+                throw new GradleException("Invalid checksum for $name")
+            }
+        }
     }
 }
 
+def limbo = files("$pluginsDir/limboauth-${limboauthVersion}.jar", "$pluginsDir/limboapi-${limboapiVersion}.jar").builtBy(fetchPlugins)
+
 dependencies {
-    compileOnly("net.elytrium.limboapi:api:$limboapiVersion")
-    compileOnly("net.elytrium:limboauth:$limboauthVersion")
-    compileOnly("net.elytrium.commons:config:$elytriumCommonsVersion")
-    compileOnly("net.elytrium.commons:utils:$elytriumCommonsVersion")
-    compileOnly("net.elytrium.commons:velocity:$elytriumCommonsVersion")
-    compileOnly("net.elytrium.commons:kyori:$elytriumCommonsVersion")
+    compileOnly(limbo)
+    testImplementation(limbo)
+    testImplementation("com.velocitypowered:velocity-api:$velocityVersion")
+    compileOnly("org.geysermc.floodgate:api:2.2.4-SNAPSHOT")
+    compileOnly("com.google.code.gson:gson:2.11.0")
+    implementation("org.eclipse.angus:jakarta.mail:2.0.4")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.xerial:sqlite-jdbc:3.47.2.0")
     compileOnly("com.velocitypowered:velocity-api:$velocityVersion")
     annotationProcessor("com.velocitypowered:velocity-api:$velocityVersion")
 
-    implementation("net.dv8tion:JDA:$jdaVersion") {
-        exclude module: "opus-java"
-    }
-    implementation("org.telegram:telegrambots:$telegrambotsVersion")
-    implementation("com.vk.api:sdk:$vkVersion")
-
-    implementation("com.maxmind.geoip2:geoip2:$geoipVersion")
-    implementation("org.apache.commons:commons-compress:$apacheCompressCommonsVersion")
-
-    implementation("org.bstats:bstats-velocity:$bstatsVersion")
-    compileOnly("com.github.spotbugs:spotbugs-annotations:$spotbugsVersion")
 }
 
 shadowJar {
+    mergeServiceFiles()
     getArchiveClassifier().set("")
-
-    exclude("META-INF/maven/**")
-    exclude("META-INF/INFO_BIN")
-    exclude("META-INF/INFO_SRC")
-    exclude("org/slf4j/**")
-    exclude("google/protobuf/**")
-    exclude("com/google/protobuf/**")
-    exclude("org/apache/commons/codec/language/**")
-    exclude("org/checkerframework/**")
-    exclude("**/package-info.class")
-
-    minimize()
-
-    // Why are we increasing the size of the plugin if we can do that? :thinking:
-    relocate("org.bstats", "net.elytrium.limboapi.thirdparty.org.bstats")
-    exclude("org/bstats/**")
-
-    relocate("net.dv8tion.jda", "net.elytrium.limboauth.socialaddon.thirdparty.net.dv8tion.jda")
-    relocate("org.telegram.telegrambots", "net.elytrium.limboauth.socialaddon.thirdparty.org.telegram.telegrambots")
-    relocate("com.vk.api", "net.elytrium.limboauth.socialaddon.thirdparty.com.vk.api")
-    relocate("net.elytrium.commons.velocity", "net.elytrium.limboapi.thirdparty.commons.velocity")
-    relocate("net.elytrium.commons.kyori", "net.elytrium.limboapi.thirdparty.commons.kyori")
-    relocate("net.elytrium.commons.config", "net.elytrium.limboapi.thirdparty.commons.config")
+    exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
 }
 
 license {
@@ -124,3 +109,4 @@ sourceSets.main.getJava().srcDir(getTasks().register("generateTemplates", Copy) 
 })
 
 assemble.dependsOn(shadowJar)
+test { useJUnitPlatform() }

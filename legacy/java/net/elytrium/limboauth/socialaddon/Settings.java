@@ -19,8 +19,8 @@ package net.elytrium.limboauth.socialaddon;
 
 import java.util.List;
 import net.dv8tion.jda.api.entities.Activity;
-import net.elytrium.commons.config.YamlConfig;
-import net.elytrium.commons.kyori.serialization.Serializers;
+import net.elytrium.limboapi.thirdparty.commons.config.YamlConfig;
+import net.elytrium.limboapi.thirdparty.commons.kyori.serialization.Serializers;
 
 public class Settings extends YamlConfig {
 
@@ -54,7 +54,7 @@ public class Settings extends YamlConfig {
     public int CODE_UPPER_BOUND = 10000000;
 
     public String LINKAGE_MAIN_CMD = "addsocial";
-    public List<String> LINKAGE_ALIAS_CMD = List.of("addvk", "addtg", "addds");
+    public List<String> LINKAGE_ALIAS_CMD = List.of("addds");
 
     public String FORCE_UNLINK_MAIN_CMD = "forcesocialunlink";
     public List<String> FORCE_UNLINK_ALIAS_CMD = List.of("forceunlink");
@@ -63,9 +63,6 @@ public class Settings extends YamlConfig {
     public boolean ALLOW_PREMIUM_NAMES_REGISTRATION = false;
 
     public boolean ENABLE_NOTIFY = true;
-
-    @Comment("Will the unlink button unregister all socials at once?")
-    public boolean UNLINK_BTN_ALL = false;
 
     @Comment("Disable unlinking?")
     public boolean DISABLE_UNLINK = false;
@@ -81,7 +78,7 @@ public class Settings extends YamlConfig {
     public boolean DEFAULT_NOTIFY_ENABLED = true;
 
     @Comment("Allow linking social to the player, who already has linked this type of social")
-    public boolean ALLOW_ACCOUNT_RELINK = true;
+    public boolean ALLOW_ACCOUNT_RELINK = false;
 
     public List<String> AFTER_LINKAGE_COMMANDS = List.of("alert {NICKNAME} has linked a social account");
     public List<String> AFTER_UNLINKAGE_COMMANDS = List.of();
@@ -91,8 +88,6 @@ public class Settings extends YamlConfig {
     @Comment("Addon will print all exceptions if this parameter is set to true.")
     public boolean DEBUG = false;
 
-    @Comment("Prohibit premium users from changing their password via the restore button.")
-    public boolean PROHIBIT_PREMIUM_RESTORE = true;
 
     @Comment({
         "NO | YES - with the option disabled",
@@ -113,11 +108,15 @@ public class Settings extends YamlConfig {
     public int MAX_REGISTRATION_COUNT_PER_TIME = 3;
 
     @Create
-    public MAIN.VK VK;
+    public MAIN.WEB WEB;
 
-    public static class VK {
+    public static class WEB {
       public boolean ENABLED = false;
-      public String TOKEN = "1234567890";
+      public String PUBLIC_URL = "https://cuentas.example.org";
+      public int PORT = 8765;
+      public String SMTP_HOST = "";
+      public int SMTP_PORT = 587;
+      public String FROM = "";
     }
 
     @Create
@@ -165,14 +164,6 @@ public class Settings extends YamlConfig {
     }
 
     @Create
-    public MAIN.TELEGRAM TELEGRAM;
-
-    public static class TELEGRAM {
-      public boolean ENABLED = false;
-      public String TOKEN = "1234567890";
-    }
-
-    @Create
     public MAIN.GEOIP GEOIP;
 
     @Comment({
@@ -214,7 +205,7 @@ public class Settings extends YamlConfig {
     public static class STRINGS {
 
       @Placeholders({"{NICKNAME}"})
-      public String LINK_CMD_USAGE = "{PRFX} Send '!account link {NICKNAME}' to our Social Bot{NL} VK: vk.com/123{NL} DS: Bot#0000{NL} TG: @bot";
+      public String LINK_CMD_USAGE = "{PRFX} Send '!account link {NICKNAME}' to our Social Bot{NL} Discord: Bot#0000";
       @Placeholders({"{NICKNAME}"})
       public String LINK_WRONG_CODE = "{PRFX} Wrong code, run '!account link {NICKNAME}' again";
       public String LINK_SUCCESS_GAME = "{PRFX} Social was successfully linked";

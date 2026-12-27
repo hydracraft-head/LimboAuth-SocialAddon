@@ -23,7 +23,7 @@ import com.velocitypowered.api.proxy.Player;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
-import net.elytrium.commons.config.Placeholders;
+import net.elytrium.limboapi.thirdparty.commons.config.Placeholders;
 import net.elytrium.limboauth.socialaddon.Addon;
 import net.elytrium.limboauth.socialaddon.Settings;
 
